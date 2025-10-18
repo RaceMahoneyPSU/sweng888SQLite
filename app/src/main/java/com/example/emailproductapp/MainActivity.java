@@ -14,71 +14,110 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.example.emailproductapp.data.ProductContract;
-import com.example.emailproductapp.data.ProductDoa;
+import com.example.emailproductapp.data.ProductDao;
 import com.example.emailproductapp.products.Product;
 import com.example.emailproductapp.products.ProductsAdapter;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * The main screen of the application. It displays a list of products
+ * from a database and allows the user to select them.
+ */
 public class MainActivity extends AppCompatActivity {
 
+    // --- UI Components & Data Access ---
     private RecyclerView recyclerView;
     private ProductsAdapter adapter;
-    private ProductDoa productDoa;
+    private ProductDao productDao;
     private Button btnGoToSelected;
 
-
+    /**
+     * Called when the activity is first created. This is where you should do all of
+     * your normal static set up: create views, bind data to lists, etc.
+     *
+     * @param savedInstanceState If the activity is being re-initialized after
+     *                           previously being shut down then this Bundle contains the data it most
+     *                           recently supplied in onSaveInstanceState(Bundle). Otherwise it is null.
+     */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Set the layout for this activity.
         setContentView(R.layout.activity_main);
+        // Enable edge-to-edge display to draw behind system bars.
         EdgeToEdge.enable(this);
 
+        // --- Window Insets Handling ---
+        // Get the root view to apply insets for edge-to-edge display.
         View root = findViewById(R.id.root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            // Get the insets for the system bars (status bar, navigation bar).
             Insets sys = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            // Apply padding so content is not cut by status/cutout/gesture bar
+            // Apply padding to the root view to avoid content being obscured by system bars.
             v.setPadding(sys.left, sys.top, sys.right, sys.bottom);
             return insets;
         });
 
+        // --- View Initialization ---
         recyclerView = findViewById(R.id.recyclerProducts);
         btnGoToSelected = findViewById(R.id.btnGoToSelected);
 
+        // --- RecyclerView Setup ---
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new ProductsAdapter(null);
+        adapter = new ProductsAdapter(null); // Initialize adapter with no initial data.
         recyclerView.setAdapter(adapter);
 
-        productDoa = new ProductDoa(this);
-        ensureSeedData();
-        loadProducts();
+        // --- Database and Data Loading ---
+        productDao = new ProductDao(this); // Initialize the Data Access Object.
+        ensureSeedData(); // Populate the database with initial data if it's empty.
+        loadProducts();   // Load data from the database into the adapter.
 
+        // --- Button Click Listener ---
         btnGoToSelected.setOnClickListener(v -> {
+            // Get the list of products the user has checked.
             ArrayList<Product> selected = adapter.getSelectedProducts();
+            // Enforce a minimum selection of 3 products.
             if (selected.size() < 3) {
                 Toast.makeText(this, "Please select at least 3 products", Toast.LENGTH_SHORT).show();
                 return;
             }
+            // Create an intent to launch the SecondActivity.
             Intent intent = new Intent(this, SecondActivity.class);
+            // Pass the list of selected products to the next activity.
             intent.putExtra(SecondActivity.EXTRA_SELECTED, selected);
             startActivity(intent);
         });
     }
 
+    /**
+     * Called when the activity will start interacting with the user.
+     * This is a good place to refresh the data in case it has changed.
+     */
+    @Override
     protected void onResume() {
         super.onResume();
+        // Reload products from the database to reflect any changes.
         loadProducts();
     }
 
+    /**
+     * Fetches all products from the database and submits them to the RecyclerView adapter.
+     */
     private void loadProducts() {
-        adapter.submitList(productDoa.getAll());
+        adapter.submitList(productDao.getAll());
     }
 
+    /**
+     * Checks if the database is empty and, if so, populates it with a predefined
+     * list of demo products. This ensures the app has content on its first run.
+     */
     private void ensureSeedData() {
-        if (productDoa.count() > 0) return;
+        // If the database already has products, do nothing.
+        if (productDao.count() > 0) return;
 
+        // Create a list of demo products.
         List<Product> demo = new ArrayList<>();
         demo.add(new Product() {{
             setName("AeroPress Go Brewer");
@@ -93,7 +132,7 @@ public class MainActivity extends AppCompatActivity {
             setDescription("Titanium canister stove, fast boil time.");
             setSeller("TrailFire");
             setPrice(29.99);
-            setImage("prod_stove"); // res/drawable/prod_stove.png
+            setImage("prod_stove");
         }});
 
         demo.add(new Product() {{
@@ -191,7 +230,7 @@ public class MainActivity extends AppCompatActivity {
             setImage("prod_spork");
         }});
 
-        for (Product p : demo) productDoa.insert(p);
+        // Insert each demo product into the database.
+        for (Product p : demo) productDao.insert(p);
     }
-
 }
